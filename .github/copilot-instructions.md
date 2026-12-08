@@ -11,7 +11,7 @@
 
 **Published at**: https://pypi.org/project/ai-context-tools/
 
-**Key tool**: `python -m aic_tools.notebook <notebook_path> <cell_number> [max_lines]`  
+**Key tool**: `python -m aic_tools.notebook <notebook_path> <cell_number> [max_lines]` (without a cell number: an overview of all cells; also `--errors`, `last`, `--grep PATTERN`, `--image N`)  
 Reads notebook cell stdout from the saved `.ipynb` file on disk, bypassing the VS Code tool size limit.
 
 ---

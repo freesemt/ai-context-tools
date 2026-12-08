@@ -55,12 +55,23 @@ the built-in tool will fail silently with "output too large".
 
 **CLI**:
 ```bash
+python -m aic_tools.notebook <notebook.ipynb>                      # overview of every cell (do not guess cell numbers)
 python -m aic_tools.notebook <notebook.ipynb> <cell_number> [max_lines]
 
 # Examples:
+python -m aic_tools.notebook experiments/08d.ipynb --tail 2        # overview + last 2 stdout lines of each cell
+python -m aic_tools.notebook experiments/08d.ipynb --errors        # error outputs; exit status 1 if any
 python -m aic_tools.notebook experiments/08d.ipynb 14
-python -m aic_tools.notebook experiments/08d.ipynb 14 0   # all lines
+python -m aic_tools.notebook experiments/08d.ipynb 14 0           # all lines
+python -m aic_tools.notebook experiments/08d.ipynb last            # the last code cell that has output
+python -m aic_tools.notebook experiments/08d.ipynb 14 --grep "Rg|chi2"   # matching output lines only
+python -m aic_tools.notebook experiments/08d.ipynb --image 9 --out fig.png   # decode the figure of cell 9
 ```
+
+Cells are numbered from 1 over **all** cells, markdown cells included; the overview prints the numbers
+(`N  code|md  exec  first line  outputs: stdout 12 lines, 2 images, 1 result, ERROR ValueError`).
+A markdown cell prints its first lines instead of "no output". `--grep` searches the whole output before `max_lines` applies.
+stderr streams are always shown, labelled `[stderr]`; `--full` adds all mime types and full tracebacks.
 
 **Entry point** (after install):
 ```bash
@@ -69,7 +80,11 @@ aic-notebook experiments/08d.ipynb 14
 
 **Python API**:
 ```python
-from aic_tools.notebook import read_cell_output
+from aic_tools.notebook import read_cell_output, summarize, find_errors, extract_images
+summarize("experiments/08d.ipynb", tail=2)            # the overview as a string
+find_errors("experiments/08d.ipynb")                   # [(cell, ename, evalue), ...]
+extract_images("experiments/08d.ipynb", 9, "fig.png")  # written paths
+read_cell_output("experiments/08d.ipynb", 14, grep="Rg")
 read_cell_output("experiments/08d.ipynb", 14)
 read_cell_output("experiments/08d.ipynb", 14, max_lines=0)  # all lines
 ```

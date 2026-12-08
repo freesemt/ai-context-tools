@@ -2,7 +2,7 @@
 ai-context-tools: AI workflow utilities for the AI Context Standard.
 
 Tools:
-    aic_tools.notebook         — Read notebook cell outputs from .ipynb JSON
+    aic_tools.notebook         — Read notebook cell outputs from .ipynb JSON (overview, errors, last, grep, images)
     aic_tools.nb_status        — Read notebook execution status (which cells ran)
     aic_tools.runcell          — Execute a notebook cell and print fresh outputs
     aic_tools.widget_snapshot  — Surface ipywidget-rendered figures via sidecar PNGs

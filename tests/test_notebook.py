@@ -252,3 +252,91 @@ def test_full_execute_result():
     result_full = read_cell_output(nb, 1, full=True)
     assert "text/html" in result_full
     assert "<b>42</b>" in result_full
+
+# ---------------------------------------------------------------------------
+# aic-notebook overview, errors, last, grep, image, markdown cells (ai-context-tools#7, #8)
+# ---------------------------------------------------------------------------
+
+import base64
+import subprocess
+import sys
+
+from aic_tools import notebook as nbmod
+
+PNG = base64.b64encode(b"\x89PNG\r\n\x1a\nfake").decode("ascii")
+
+
+def _mixed_notebook():
+    err = {"output_type": "error", "ename": "ValueError", "evalue": "bad value", "traceback": ["tb line"]}
+    return _make_notebook([
+        _markdown_cell("# Title\nsome text"),
+        {**_code_cell("print('a')", [_stdout_output("one\ntwo\nRg = 31.2\nfour\n"), _stderr_output("warn\n")]), "execution_count": 3},
+        _markdown_cell("## Next"),
+        _code_cell("plot()", [_display_data({"text/plain": ["<Figure>"], "image/png": [PNG]})]),
+        _code_cell("boom()", [err]),
+        _code_cell("quiet = 1", []),
+    ])
+
+
+def test_overview_lists_every_cell_with_a_description_of_its_outputs():
+    text = nbmod.summarize(_mixed_notebook())
+    rows = text.splitlines()
+    assert rows[1].split()[:2] == ["1", "md"] and "# Title" in rows[1]
+    assert "stdout 4 lines, stderr 1 lines" in rows[2] and rows[2].split()[2] == "3"
+    assert "1 image" in rows[4] and "ERROR ValueError" in rows[5] and "(no output)" in rows[6]
+    assert rows[-1] == "6 cells, 4 code; cells with errors: 5"
+    assert "| four" in nbmod.summarize(_mixed_notebook(), tail=1) and "| Rg = 31.2" not in nbmod.summarize(_mixed_notebook(), tail=1)
+
+
+def test_find_errors_and_the_exit_status(capsys):
+    nb = _mixed_notebook()
+    assert nbmod.find_errors(nb) == [(5, "ValueError", "bad value")]
+    assert nbmod.main([str(nb), "--errors"]) == 1
+    assert "Cell 5: ValueError: bad value" in capsys.readouterr().out
+    clean = _make_notebook([_code_cell("x", [_stdout_output("fine\n")])])
+    assert nbmod.main([str(clean), "--errors"]) == 0 and "no error outputs" in capsys.readouterr().out
+
+
+def test_no_cell_number_prints_the_overview_not_the_help(capsys):
+    assert nbmod.main([str(_mixed_notebook())]) == 0
+    out = capsys.readouterr().out
+    assert out.startswith("  #  type") and "cells with errors" in out
+
+
+def test_last_reads_the_last_code_cell_with_output():
+    assert "ValueError" in nbmod.read_last_output(_mixed_notebook())          # cell 6 has no output, cell 5 is the last with one
+    assert nbmod.read_last_output(_make_notebook([_markdown_cell("x")])) == "(no code cell has output)"
+
+
+def test_grep_searches_the_whole_output_before_max_lines():
+    nb = _mixed_notebook()
+    text = read_cell_output(nb, 2, max_lines=1, grep=r"^Rg")
+    assert "Rg = 31.2" in text and "two" not in text
+    assert "no line matches" in read_cell_output(nb, 2, grep="zzz")
+    with pytest.raises(ValueError, match="invalid --grep"):
+        read_cell_output(nb, 2, grep="(")
+
+
+def test_a_markdown_cell_shows_its_first_lines_and_a_bad_number_names_the_range():
+    text = read_cell_output(_mixed_notebook(), 1)
+    assert "markdown cell" in text and "# Title" in text and "some text" in text
+    with pytest.raises(ValueError, match=r"numbered 1-6.*markdown cells count"):
+        read_cell_output(_mixed_notebook(), 0)
+
+
+def test_extract_images_writes_the_decoded_file(tmp_path):
+    nb = _mixed_notebook()
+    out = tmp_path / "fig.png"
+    assert nbmod.extract_images(nb, 4, out) == [out] and out.read_bytes().startswith(b"\x89PNG")
+    default = nbmod.extract_images(nb, 4)[0]
+    assert default.name.endswith("_cell4_1.png") and default.read_bytes() == out.read_bytes()
+    with pytest.raises(ValueError, match="no image"):
+        nbmod.extract_images(nb, 2)
+
+
+def test_cli_runs_as_a_module_with_last_and_grep(tmp_path):
+    nb = _mixed_notebook()
+    run = lambda *a: subprocess.run([sys.executable, "-X", "utf8", "-m", "aic_tools.notebook", str(nb), *a], capture_output=True, text=True, encoding="utf-8")
+    r = run("2", "--grep", "Rg")
+    assert r.returncode == 0 and "Rg = 31.2" in r.stdout
+    assert run("last").returncode == 0 and run("99").returncode == 1 and run("x").returncode == 2
