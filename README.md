@@ -270,6 +270,35 @@ edit_lines("index.html", 10, 20, "new content", backup=False)
 
 ---
 
+### `aic_tools.textedit` — Exactly-one-match text replacement
+
+Replaces text in repository files without the usual accidents of ad-hoc scripts (a PowerShell helper that unrolled a single `(old, new)` pair and replaced every `l` and `c` of a README; a lone LF in a CRLF file that made git report 635 changed lines).
+
+**Rules**: every `old` must occur exactly once in the file as it stands before any replacement; all-or-nothing (also across files); UTF-8 in and out, no BOM added (a file with a BOM is refused); the file's dominant line ending is kept and a stray lone LF is normalised; a bare `(old, new)` pair is rejected.
+
+```python
+from aic_tools.textedit import replace_once, replace_many
+
+replace_once("README.md", "old text", "new text")
+replace_many("a.tex", [("old a", "new a"), ("old b", "new b")])
+```
+
+**Command line** — edits written in a UTF-8 JSON file (made with the editor's create tool, so no shell pipe and no cp932 `?` for non-ASCII text):
+
+```bash
+python -X utf8 -m aic_tools.textedit edits.json [--dry-run] [--base DIR]    # or: aic-textedit edits.json
+```
+
+```json
+[{"file": "a.md", "old": "text", "new": "other text"},
+ {"file": "b.tex", "pairs": [["x", "y"], ["z", "w"]]},
+ {"file": "c.md", "old_file": "old_block.txt", "new_file": "new_block.txt"}]
+```
+
+Nothing is written unless every edit of every file applies. A new text with a control character (a PowerShell backtick escape such as `` `r `` or `` `b ``), U+FFFD, or a `?` where the old text had a non-ASCII character is refused. For each file the changed lines and the **removed lines** are printed; `--dry-run` prints them without writing. Exit status: 0 done, 2 refused or error.
+
+---
+
 ### `aic_tools.pdf` — Extract text from PDF files
 
 Automatically selects the best PDF library for your document:

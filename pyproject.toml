@@ -39,6 +39,7 @@ aic-runcell = "aic_tools.runcell:main"
 aic-widget-snapshot = "aic_tools.widget_snapshot:main"
 aic-marimo-session = "aic_tools.marimo_session:main"
 aic-edit-lines = "aic_tools.edit_lines:main"
+aic-textedit = "aic_tools.textedit:main"
 aic-pdf = "aic_tools.pdf:main"
 
 [tool.hatch.version]
